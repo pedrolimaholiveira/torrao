@@ -1,7 +1,7 @@
 import * as T from './three.js';
 import { L, ALT, LIMITE, PASSO, PLANETAS, planetaDe, BLOCOS, id as ID, opaco, solido, podeColocar, indice, criaGerador } from './mundo.js';
 import { camadas, prepara, malha, cubo } from './malha.js';
-import { PECAS, PRONTOS, TRAJES, ARMAS, MONTARIAS, quantos, visualValido, nivelDe } from './visual.js';
+import { PECAS, PRONTOS, ANTIGOS, TRAJES, ARMAS, MONTARIAS, quantos, visualValido, nivelDe } from './visual.js';
 import { boneco, anima, arma as modeloArma, montaria, monstro, animaMonstro, solta as descarta } from './bonecos.js';
 
 const $ = (i) => document.getElementById(i);
@@ -13,7 +13,7 @@ const guarda = {
 const prende = (v, a, b) => Math.min(b, Math.max(a, v));
 const TOQUE = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('toque', TOQUE);
-const op = { dist: TOQUE ? 5 : 8, sens: 1, som: true, musica: true, botoes: 1, terceira: true, ...guarda.le('opcoes2', {}) };
+const op = { dist: TOQUE ? 5 : 8, sens: 1, som: true, musica: true, mapa: true, botoes: 1, terceira: true, ...guarda.le('opcoes2', {}) };
 let distEscolhida = op.dist; // o ajuste automático de aparelho lento não é salvo
 const salvaOp = () => guarda.poe('opcoes2', { ...op, dist: distEscolhida });
 
@@ -192,7 +192,7 @@ function bloco(x, y, z) { // -1 quando ainda não carregou
   const cx = x >> 4, cz = z >> 4, p = pedacos.get(ch(cx, cz)); return p ? p.d[indice(x & 15, y, z & 15)] : -1;
 }
 function resumo(p) { // topo de cada coluna e lampiões, usados na luz
-  p.topo.fill(0); p.lamp.length = 0;
+  p.topo.fill(0); p.lamp.length = 0; p.miniOk = false;
   for (let y = ALT - 1; y > 0; y--) for (let i = 0; i < 256; i++) { const b = p.d[y * 256 + i]; if (b && !p.topo[i] && opaco[b]) p.topo[i] = y; if (BLOCOS[b].luz) p.lamp.push(i & 15, y, i >> 4); }
 }
 function gera(cx, cz) {
@@ -266,7 +266,7 @@ function espalha(x, y, z, cor, n, f = 3, peso = 1, vida = .7) { for (let k = 0; 
 function movePart(dt) { for (let i = 0; i < NP; i++) { const v = part.v[i]; if (v[3] <= 0) continue; v[3] -= dt; if (v[3] <= 0) { part.p[i * 3 + 1] = -999; continue; } v[1] -= 11 * dt * v[4]; for (let k = 0; k < 3; k++) part.p[i * 3 + k] += v[k] * dt; } pontos.geometry.attributes.position.needsUpdate = pontos.geometry.attributes.color.needsUpdate = true; }
 
 // ---------------------------------------------------------------- jogador e física
-const salvo = guarda.le('visual2', null);
+let salvo = guarda.le('visual2', null); for (const n in ANTIGOS) if (Array.isArray(salvo) && salvo.join() === ANTIGOS[n].join()) guarda.poe('visual2', salvo = [...PRONTOS[n]]);
 const eu = { p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, chao: false, voando: false, agua: false, corpo: null, visual: visualValido(salvo) ? salvo : [...PRONTOS.Zoe], vis: 0, arma: 0, mont: 0, vida: 20, passos: 0 };
 const RAIO = .29, ALTURA = 1.68, OLHO = 1.5;
 function bate(x, y, z) {
@@ -411,6 +411,29 @@ function moveBichos(dt, agora) {
 }
 function circulo(m) { const g = new T.Group(), mt = (o) => new T.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: o, depthWrite: false }), an = new T.Mesh(new T.RingGeometry(m.r * .92, m.r, 32), mt(.95)), ch_ = new T.Mesh(new T.CircleGeometry(m.r, 32), mt(.4)); an.rotation.x = ch_.rotation.x = -Math.PI / 2; const x = cuboSolto(ID['Louça pintada']); x.scale.setScalar(1.3); g.add(an, ch_, x); g.position.set(m.p[0], m.p[1] + .06, m.p[2]); cena.add(g); avisos.push({ m: g, p: m.p, de: performance.now(), ms: m.ms }); }
 let faixaRel; function faixa(t) { $('faixa').textContent = t; $('faixa').hidden = false; clearTimeout(faixaRel); faixaRel = setTimeout(() => { $('faixa').hidden = true; }, 4200); }
+
+// ---------------------------------------------------------------- minimapa
+const mm = $('mini'), mg = mm.getContext('2d'), coresMini = mediaCor.map((c) => (c.match(/\d+/g) || [255, 255, 255]).map(Number));
+function ladrilho(p) { // vista de cima de um pedaço: cor do bloco mais alto, mais claro no alto e com sombra nos degraus
+  if (p.miniOk) return p.mini; const c = p.mini ||= el('canvas', { width: L, height: L }), g = c.getContext('2d'), im = g.createImageData(L, L), hs = new Uint8Array(256), bs = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) for (let y = ALT - 1; y >= 0; y--) { const b = p.d[y * 256 + i]; if (b && BLOCOS[b].tipo !== 'planta') { hs[i] = y; bs[i] = b; break; } }
+  for (let i = 0; i < 256; i++) { const k = .68 + hs[i] / 85 + prende((hs[i] - hs[i > 15 ? i - 16 : i]) * .09, -.2, .2), q = coresMini[bs[i]]; for (let n = 0; n < 3; n++) im.data[i * 4 + n] = Math.min(255, q[n] * k); im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); p.miniOk = true; return c;
+}
+function pintaMini(alvoM) {
+  const R = mm.width / 2, raioM = 42, e = R / raioM, cs = Math.cos(eu.yaw), sn = Math.sin(eu.yaw), x0 = Math.floor(eu.p[0]) >> 4, z0 = Math.floor(eu.p[2]) >> 4;
+  mg.setTransform(1, 0, 0, 1, 0, 0); mg.fillStyle = planeta ? '#141830' : '#35566a'; mg.fillRect(0, 0, R * 2, R * 2); mg.imageSmoothingEnabled = false;
+  mg.translate(R, R); mg.rotate(eu.yaw); mg.scale(e, e); for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) { const p = pedacos.get(ch(x0 + i, z0 + k)); if (p) mg.drawImage(ladrilho(p), (x0 + i) * L - eu.p[0], (z0 + k) * L - eu.p[2], L + .15, L + .15); }
+  mg.setTransform(1, 0, 0, 1, 0, 0);
+  const marca = (x, z, cor, r, borda, prendeNaBorda) => { let dx = x - eu.p[0], dz = z - eu.p[2], a = (dx * cs - dz * sn) * e, b = (dx * sn + dz * cs) * e; const d = Math.hypot(a, b), lim = R - r - 5; if (d > lim) { if (!prendeNaBorda) return; a *= lim / d; b *= lim / d; } mg.beginPath(); mg.arc(R + a, R + b, r, 0, 7); mg.fillStyle = cor; mg.fill(); mg.lineWidth = 2.5; mg.strokeStyle = borda; mg.stroke(); };
+  const f = ger.foguetes()[planeta]; marca(f.x + .5, f.z + .5, '#ef7f2a', 7, '#fff', true);
+  for (const i of itens.values()) marca(i.position.x, i.position.z, '#7df0ff', 6, '#10242f');
+  for (const b of bichos.values()) marca(b.p[0], b.p[2], '#e0262e', b.tipo === 'chefe' ? 10 : 5, '#3a0508');
+  for (const [i, o] of outros) if (o.alvo && planetaDe(o.p[0]) === planeta) { const j = lista.find((q) => q.id === i); marca(o.p[0], o.p[2], j ? PECAS[6].cores[j.visual[6]] : '#fff', 7, '#fff', true); }
+  if (alvoM) marca(alvoM[0], alvoM[2], '#ffc928', 8, '#10242f', true);
+  mg.translate(R, R); mg.beginPath(); mg.moveTo(0, -13); mg.lineTo(9, 10); mg.lineTo(0, 5); mg.lineTo(-9, 10); mg.closePath(); mg.fillStyle = '#fff'; mg.fill(); mg.lineWidth = 3; mg.strokeStyle = '#0d4a6b'; mg.stroke();
+  const n = R - 13; mg.font = '800 19px Texto, sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.lineWidth = 4; mg.strokeStyle = '#0a2034'; mg.strokeText('N', sn * n, -cs * n); mg.fillText('N', sn * n, -cs * n);
+}
 
 // ---------------------------------------------------------------- mapa estelar
 let naCabine = false;
@@ -557,12 +580,13 @@ function pintaPessoas() {
   $('pessoas').replaceChildren(...lista.map((j) => el('li', {}, el('i', { style: `background:${PECAS[6].cores[j.visual[6]]}` }), el('span', { textContent: j.nome + (j.id === meuId ? ' (você)' : '') + (j.id === dono ? ', criou o mundo' : '') }),
     j.id !== meuId && outros.get(j.id)?.alvo ? el('button', { className: 'mini', textContent: 'Ir até', onclick: () => { const o = outros.get(j.id); if (o) { fecha(); voar(false); vaiPara(o.alvo.slice(0, 3)); } } }) : null,
     manda_ && j.id !== meuId ? el('button', { className: 'mini perigo', textContent: 'Tirar', onclick: () => { if (confirm(`Tirar ${j.nome} deste mundo?`)) manda({ t: 'tirar', id: j.id }); } }) : null)));
-  for (const b of $('oDist').children) b.ariaPressed = String(+b.dataset.v === op.dist); $('oSom').ariaPressed = String(op.som); $('oMusica').ariaPressed = String(op.musica); $('oDeNovo').hidden = !manda_;
+  for (const b of $('oDist').children) b.ariaPressed = String(+b.dataset.v === op.dist); $('oSom').ariaPressed = String(op.som); $('oMusica').ariaPressed = String(op.musica); $('oMapa').ariaPressed = String(op.mapa); $('oDeNovo').hidden = !manda_;
 }
 for (const [v, n] of [[3, 'Perto'], [5, 'Média'], [7, 'Longe'], [10, 'Muito longe']]) { const b = el('button', { className: 'chip', textContent: n, onclick: () => { op.dist = distEscolhida = v; op.fixo = true; salvaOp(); pintaPessoas(); } }); b.dataset.v = v; $('oDist').append(b); }
 $('oSens').value = op.sens; $('oSens').oninput = (e) => { op.sens = +e.target.value; salvaOp(); };
 $('oSom').onclick = () => { op.som = !op.som; salvaOp(); pintaPessoas(); };
 $('oMusica').onclick = () => { op.musica = !op.musica; salvaOp(); pintaPessoas(); };
+const verMapa = () => { mm.hidden = !op.mapa; $('hud').classList.toggle('semMapa', !op.mapa); }; verMapa(); $('oMapa').onclick = () => { op.mapa = !op.mapa; verMapa(); salvaOp(); pintaPessoas(); };
 const tamBotoes = () => document.documentElement.style.setProperty('--b', op.botoes); $('oBotoes').value = op.botoes; $('oBotoes').oninput = (e) => { op.botoes = +e.target.value; tamBotoes(); salvaOp(); }; tamBotoes();
 $('oEditar').onclick = () => { fecha(); abreEditor(); };
 $('oDeNovo').onclick = () => { if (confirm('Recomeçar as missões deste mundo? As construções continuam.')) { manda({ t: 'recomecar' }); fecha(); } };
@@ -572,8 +596,11 @@ $('oInicio').onclick = () => { fecha(); voar(false); vaiPara(planeta ? ger.chega
 $('oSair').onclick = () => volta();
 // Celular deitado: no Android trava em paisagem; no iPhone o jogo pede para virar.
 function deita() { if (!TOQUE) return; const d = document.documentElement, t = () => { try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch {} }; if (d.requestFullscreen && !document.fullscreenElement && !matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) d.requestFullscreen({ navigationUI: 'hide' }).then(t).catch(() => {}); else t(); }
+const podeDeitar = !!(document.documentElement.requestFullscreen && window.screen?.orientation?.lock);
 if (document.documentElement.requestFullscreen && TOQUE) $('oCheia').onclick = () => { fecha(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else deita(); }; else $('oCheia').hidden = true;
-$('emPe').onclick = () => { $('vire').hidden = true; };
+// Só paisagem: onde o aparelho deixa, o primeiro toque já deita a tela. No resto, o aviso fica até a pessoa virar o celular.
+$('deitar').hidden = !podeDeitar; $('girar').hidden = podeDeitar; $('deitar').onclick = () => { deita(); setTimeout(() => { $('girar').hidden = false; }, 1500); };
+if (TOQUE) addEventListener('click', (e) => { if (!/INPUT/.test(e.target.tagName)) deita(); }, { once: true, capture: true });
 let instala = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instala = e; $('instalar').hidden = false; }); $('instalar').onclick = async () => { if (!instala) return; instala.prompt(); await instala.userChoice; instala = null; $('instalar').hidden = true; };
 if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) $('dicaIOS').hidden = false;
 function pintaGaragem() { $('listaMont').replaceChildren(...MONTARIAS.slice(1).map((m, i) => el('button', { className: 'mont', disabled: !pode(m), onclick: () => { fecha(); monta(i + 1); } }, retrato('m' + (i + 1), () => montaria(i + 1), [2.1, 1.5, -2.3], .72), el('b', { textContent: m.nome }), el('span', { textContent: pode(m) ? m.frase : 'Libera no nível ' + m.nivel })))); }
@@ -652,7 +679,7 @@ function laco(agora) {
   const olho = bloco(Math.floor(cam.position.x), Math.floor(cam.position.y + .1), Math.floor(cam.position.z)); pintaCeu(olho === ID['Água']); for (let i = nSombra; i < sombras.length; i++) sombras[i].visible = false;
   const s = ceu.material.uniforms.sol.value, f = s.y > 0 ? 1 : -1; luzSol.position.set(eu.p[0] + s.x * f * 20, eu.p[1] + Math.max(.3, s.y * f) * 20, eu.p[2] + s.z * f * 20); luzSol.target.position.set(...eu.p);
   render.render(cena, cam);
-  if (agora - envio > 100 && !esperando) { envio = agora; const p = [...eu.p, eu.yaw, eu.pitch].map((v) => Math.round(v * 100) / 100); p.push((eu.voando ? 1 : 0) | (eu.bateu ? 2 : 0) | eu.arma << 2 | eu.mont << 4); eu.bateu = false; const t = p.join(); if (t !== ultimoP) { ultimoP = t; manda({ t: 'p', p }); } const d = destino(); $('seta').hidden = !d; if (d) { const x = d[0] - eu.p[0], z = d[2] - eu.p[2]; $('seta').firstElementChild.style.transform = `rotate(${eu.yaw - Math.atan2(-x, -z)}rad)`; $('seta').lastElementChild.textContent = Math.round(Math.hypot(x, z)) + ' m'; } }
+  if (agora - envio > 100 && !esperando) { envio = agora; const p = [...eu.p, eu.yaw, eu.pitch].map((v) => Math.round(v * 100) / 100); p.push((eu.voando ? 1 : 0) | (eu.bateu ? 2 : 0) | eu.arma << 2 | eu.mont << 4); eu.bateu = false; const t = p.join(); if (t !== ultimoP) { ultimoP = t; manda({ t: 'p', p }); } const d = destino(); if (op.mapa) pintaMini(d); $('seta').hidden = !d; if (d) { const x = d[0] - eu.p[0], z = d[2] - eu.p[2]; $('seta').firstElementChild.style.transform = `rotate(${eu.yaw - Math.atan2(-x, -z)}rad)`; $('seta').lastElementChild.textContent = Math.round(Math.hypot(x, z)) + ' m'; } }
   // aparelho lento: primeiro baixa a nitidez, depois a distância
   if (!esperando && completo && real < 500) { soma += real; if (++quadrosN === 90) { const m = soma / 90; soma = quadrosN = 0; if (m > 34) { if (razao > .9) { razao = Math.max(.75, razao * .8); ajusta(); } else if (op.dist > 3 && !op.fixo) op.dist--; } } }
 }

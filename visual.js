@@ -5,7 +5,7 @@ export const PECAS = [
   { id: 'pele', nome: 'Pele', aba: 'Corpo', cores: ['#5b3a28', '#8d5a3b', '#b87a50', '#d9a273', '#f0c49b', '#f7dcc4'] },
   { id: 'olhos', nome: 'Olhos', aba: 'Corpo', cores: ['#2a1a12', '#7a4a20', '#3f7d4a', '#2f76b8', '#6a4bb0'] },
   { id: 'cabelo', nome: 'Cabelo', aba: 'Cabelo', ops: ['Raspado', 'Curto', 'Topete', 'Cacheado', 'Chanel', 'Comprido', 'Rabo de cavalo', 'Maria-chiquinha', 'Tranças', 'Coque'] },
-  { id: 'corCabelo', nome: 'Cor do cabelo', aba: 'Cabelo', cores: ['#1c1412', '#4a2c1a', '#8a5226', '#d9a441', '#c4502a', '#d9649c', '#38b0c9', '#8a4bb8', '#dcd8d2'] },
+  { id: 'corCabelo', nome: 'Cor do cabelo', aba: 'Cabelo', cores: ['#1c1412', '#4a2c1a', '#8a5226', '#d9a441', '#c4502a', '#d9649c', '#38b0c9', '#8a4bb8', '#dcd8d2', '#a9743f'] },
   { id: 'blusa', nome: 'Parte de cima', aba: 'Roupa', ops: ['Camiseta', 'Regata', 'Listrada', 'Casaco de capitão', 'Colete', 'Jaqueta colegial', 'Moletom', 'Vestido', 'Traje espacial'] },
   { id: 'corBlusa', nome: 'Cor de cima', aba: 'Roupa', cores: CORES },
   { id: 'baixo', nome: 'Parte de baixo', aba: 'Roupa', ops: ['Calça', 'Short', 'Saia', 'Pantalona', 'Bermuda'] },
@@ -17,10 +17,12 @@ export const PECAS = [
   { id: 'corItem', nome: 'Cor do acessório', aba: 'Itens', cores: CORES },
 ];
 export const quantos = (p) => (p.ops || p.cores).length;
+// Primeira versão dos três: quem já usava um deles recebe o visual novo.
+export const ANTIGOS = { Zoe: [0, 3, 2, 7, 2, 6, 1, 1, 6, 0, 3, 3, 4, 7], 'João': [1, 1, 0, 3, 0, 2, 6, 4, 10, 3, 2, 3, 6, 10], Pietra: [0, 4, 3, 8, 0, 3, 5, 0, 11, 10, 5, 3, 7, 1] };
 export const PRONTOS = {
-  Zoe: [0, 3, 2, 7, 2, 6, 1, 1, 6, 0, 3, 3, 4, 7],
-  'João': [1, 1, 0, 3, 0, 2, 6, 4, 10, 3, 2, 3, 6, 10],
-  Pietra: [0, 4, 3, 8, 0, 3, 5, 0, 11, 10, 5, 3, 7, 1],
+  Zoe: [0, 3, 2, 7, 1, 6, 1, 1, 6, 0, 3, 3, 4, 7],
+  'João': [1, 5, 0, 3, 9, 2, 6, 4, 10, 3, 2, 3, 6, 10],
+  Pietra: [0, 4, 3, 8, 0, 3, 5, 0, 11, 10, 5, 3, 1, 11],
 };
 // Trajes trocam só roupa e itens (posições 5 a 13); corpo, pele e cabelo ficam.
 export const TRAJES = { Astronauta: [8, 0, 0, 0, 2, 9, 2, 9, 2], Pirata: [3, 3, 0, 11, 10, 4, 11, 2, 11], Marujo: [2, 6, 4, 0, 10, 5, 3, 6, 10], 'Anos 80': [5, 5, 0, 7, 0, 6, 1, 8, 3], Sertão: [4, 10, 3, 10, 10, 1, 10, 5, 3], Explorador: [0, 8, 4, 10, 10, 2, 8, 4, 2] };
