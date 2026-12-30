@@ -1,6 +1,6 @@
 {
   "name": "torrao",
-  "version": "2.0.0",
+  "version": "4.0.0",
   "description": "Mundo de blocos em 3D para celular, com multiplayer",
   "private": true,
   "type": "module",

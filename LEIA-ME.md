@@ -1,15 +1,13 @@
-# Torrão
+# Universo PAZJ
 
 Aventura espacial em blocos, em 3D, para jogar com a turma pelo navegador do celular ou do computador. Até 20 pessoas por mundo.
 
-## Atualizar da versão 1 para a 2
+## Atualizar uma versão anterior
 
 1. Descompacte o novo `torrao.zip`.
 2. No GitHub, abra o repositório `torrao`, clique em **Add file** e em **Upload files**.
-3. Arraste **todos** os arquivos de dentro da pasta e clique em **Commit changes**. Os de mesmo nome são trocados e os novos entram.
+3. Arraste **todos** os arquivos de dentro da pasta e clique em **Commit changes**.
 4. O Render publica sozinho em alguns minutos. O link, o banco de dados e os mundos continuam os mesmos.
-
-Nos mundos antigos aparece um foguete perto do ponto inicial. O que vocês construíram fica.
 
 ## Publicar na internet
 
@@ -30,6 +28,14 @@ Você precisa de uma conta no GitHub (guarda os arquivos), uma no Render (deixa 
 
 No plano gratuito, o jogo dorme depois de 15 minutos sem ninguém e leva cerca de um minuto para acordar.
 
+## Trocar o nome do jogo
+
+No Render, abra o serviço, vá em **Environment**, crie a variável `NOME_DO_JOGO` com o nome novo e salve. Muda na tela inicial, na aba e no app instalado. O planeta inicial continua se chamando Torrão.
+
+## Se a voz não conectar
+
+A voz vai direto de um aparelho ao outro, e algumas redes de celular bloqueiam isso. Um serviço de TURN resolve: crie no Render as variáveis `TURN_URL`, `TURN_USUARIO` e `TURN_SENHA` com os dados do serviço.
+
 ## Testar no seu Wi-Fi
 
 1. Instale o Node.js 18 ou mais novo no computador.
@@ -47,16 +53,30 @@ Para testar com duas pessoas no mesmo computador, abra a segunda em uma janela a
 | Olhar | Arrastar do lado direito | Mouse |
 | Quebrar, colocar | Botões | Clique esquerdo, direito |
 | Atacar | Mesmo botão de Quebrar | Clique esquerdo |
-| Trocar arma | Botão da espada | Q |
+| Trocar arma | Botão da espada, depois a arma | Q |
+| Usar porta, baú e outros | Botão amarelo que aparece perto | R |
+| Criar | Botão Criar, no alto | C |
+| Mochila-foguete (fora do Torrão) | Segurar Pular no ar | Segurar espaço no ar |
 | Montar | Botão Montar | G |
 | Voar | Dois toques em Pular | Espaço duas vezes ou F |
 | Trocar 1ª e 3ª pessoa | Botão da câmera | V |
 | Escolher blocos | Barra de baixo | 1 a 6, E |
 
 - **Viajar:** entre no foguete e escolha o planeta. Torrão é seguro. Lumi tem gravidade fraca. Caco e Fornalha têm monstros.
-- **História:** 3 cristais na Lumi, 3 brasas na Fornalha, 10 monstros e a chefe Dona Louça no Caco. A seta amarela mostra o caminho.
+- **História:** 3 cristais e a Rainha Prisma na Lumi, 3 brasas e o Mestre Fornalho na Fornalha, 10 monstros e a Dona Louça no Caco. A seta amarela mostra o caminho.
 - **Depois da história:** expedições sorteadas, cada vez mais difíceis, sem fim.
-- **Níveis:** dão mais vida e força e liberam o jipe (2), a ema e o martelo (3), a onça e o lança-faísca (5) e a moto (7).
+- **Fazenda:** quebre mato para achar sementes, coloque no capim ou na terra e espere cerca de 3 minutos. Use "Colher" e a planta nasce de novo. Cresce até com o jogo fechado.
+- **Cozinha:** crie um fogão a lenha na bancada. Pamonha dá força, suco dá velocidade, bolo dá proteção, sopa enche a vida e o banquete dá tudo para a turma.
+- **Moradores:** Dona Cida, Seu Nilo e Tico vivem perto das casas do Torrão (pontos rosa no minimapa). A Doutora Íris fica na Estação. Eles pedem favores e fazem trocas.
+- **Domar:** dê 3 vezes a comida certa a um bicho solto (pontos verdes): milho para a capivara, morango para a ema, abóbora para a onça.
+- **Carona:** chegue perto de um amigo montado e toque em "Pegar carona".
+- **Estação:** a base da turma. O computador mostra projetos que todos pagam juntos e que ajudam todo mundo.
+- **Voz:** toque no microfone. No menu, escolha entre detectar a voz, segurar para falar ou sempre aberto, e silencie uma pessoa ou todas. Até 10 pessoas. Precisa do endereço https, então não funciona no teste por Wi-Fi.
+- **Materiais:** quebre troncos, pedras, terra e folhas da natureza. Cristal vem da Lumi, brasa da Fornalha e caco do planeta Caco ou dos monstros. Blocos colocados por alguém não dão material.
+- **Criar:** comece por uma bancada (6 de madeira e 2 de pedra), coloque no chão e fique perto. Ela libera porta, baú, luminária, esteira, trampolim, picareta e armas.
+- **Armas de longe:** estilingue, arco, lança-faísca, cajado de cristal, canhão de brasa, pistola laser e rifle laser.
+- **Traje espacial:** aparece sozinho fora do Torrão, com mochila-foguete e pistola laser.
+- **Níveis:** dão mais vida e força e liberam o jipe (2), o martelo (3), o lança-faísca (5) e a moto (7).
 - Quem cria o mundo pode recomeçar as missões pelo menu, sem apagar as construções.
 - **Instalar como app:** no Android, use o botão Instalar na tela inicial, quando aparecer, ou o menu do Chrome. No iPhone, toque em Compartilhar e em Adicionar à Tela de Início.
 - O código de 5 letras é a chave do mundo: quem tem o código entra.
@@ -67,7 +87,10 @@ Para testar com duas pessoas no mesmo computador, abra a segunda em uma janela a
 
 - `mundo.js`: blocos, planetas, relevo e construções
 - `aventura.js`: monstros, vida, missões e expedições
-- `visual.js`: roupas, armas, montarias e níveis
+- `vila.js`: fazenda, comida, moradores, bichos e projetos
+- `voz.js`: conversa por voz
+- `oficina.js`: materiais, criação, portas e baús
+- `visual.js`: roupas, armas, receitas, montarias e níveis
 - `bonecos.js`: modelos 3D
 - `jogo.js`, `malha.js`, `trabalho.js`: gráficos, controles, clima e física
 - `server.js`: multiplayer e salvamento

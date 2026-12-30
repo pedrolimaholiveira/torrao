@@ -18,6 +18,10 @@ FACES.forEach((f, k) => {
 });
 const AO = [.52, .7, .86, 1], OITO = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
+// Peças menores que um bloco (porta, baú, luminária). "poe" recebe cada canto pronto.
+function caixas(b, poe, fim) {
+  for (const [x0, y0, z0, x1, y1, z1, t] of BLOCOS[b].caixas) { const o = [x0, y0, z0], m = [x1 - x0, y1 - y0, z1 - z0], tam = (e) => Math.abs(e[0]) * m[0] + Math.abs(e[1]) * m[1] + Math.abs(e[2]) * m[2]; for (const f of FACES) { const w = Math.min(1, tam(f.u)), h = Math.min(1, tam(f.v)); for (const c of f.c) poe(o[0] + c.p[0] * m[0], o[1] + c.p[1] * m[1], o[2] + c.p[2] * m[2], c.a * w, c.b * h, faceTex[b][t], f.k); fim(); } }
+}
 export function prepara(viz) { // viz: os 9 pedaços em volta, por linhas
   const pad = new Uint8Array(SY * (ALT + 2)), topos = new Uint8Array(PT * PT), lamp = [];
   pad.fill(ID['Rocha-mãe'], 0, SY);
@@ -29,7 +33,7 @@ export function prepara(viz) { // viz: os 9 pedaços em volta, por linhas
 class Balde {
   constructor(n = 2048) { this.n = 0; this.m = 0; this.cap = n; this.p = new Float32Array(n * 3); this.d = new Uint8Array(n * 4); this.l = new Uint8Array(n * 4); this.i = new Uint32Array(n * 1.5); }
   cabe() { if (this.n + 4 <= this.cap) return; this.cap *= 2; for (const [k, t] of [['p', 3], ['d', 4], ['l', 4], ['i', 1.5]]) { const a = new this[k].constructor(this.cap * t); a.set(this[k]); this[k] = a; } }
-  v(x, y, z, a, b, t, w, s, l, f) { const n = this.n++; this.p.set([x, y, z], n * 3); const q = n * 4; this.d[q] = a; this.d[q + 1] = b; this.d[q + 2] = t; this.d[q + 3] = w; this.l[q] = s; this.l[q + 1] = l; this.l[q + 2] = f; }
+  v(x, y, z, a, b, t, w, s, l, f) { const n = this.n++; this.p.set([x, y, z], n * 3); const q = n * 4; this.d[q] = a * 32; this.d[q + 1] = b * 32; this.d[q + 2] = t; this.d[q + 3] = w; this.l[q] = s; this.l[q + 1] = l; this.l[q + 2] = f; }
   quad(vira) { const n = this.n - 4; this.i.set(vira ? [n + 1, n + 2, n + 3, n + 1, n + 3, n] : [n, n + 1, n + 2, n, n + 2, n + 3], this.m); this.m += 6; }
   fim() { return this.n ? { p: this.p.slice(0, this.n * 3), d: this.d.slice(0, this.n * 4), l: this.l.slice(0, this.n * 4), i: this.n > 65535 ? this.i.slice(0, this.m) : Uint16Array.from(this.i.subarray(0, this.m)) } : null; }
 }
@@ -45,6 +49,7 @@ export function malha({ pad, topos, lamp }) {
       for (const [x0, z0, x1, z1] of [[.12, .12, .88, .88], [.88, .88, .12, .12], [.12, .88, .88, .12], [.88, .12, .12, .88]]) { S.cabe(); S.v(x + x0, y, z + z0, 0, 0, tex[0], 2, s, l, 0); S.v(x + x1, y, z + z1, 1, 0, tex[0], 2, s, l, 0); S.v(x + x1, y + h, z + z1, 1, 1, tex[0], 2, s, l, 0); S.v(x + x0, y + h, z + z0, 0, 1, tex[0], 2, s, l, 0); S.quad(); }
       continue;
     }
+    if (tipo === 'caixa') { const s = luzCeu(x, y, z) * 250, l = BLOCOS[b].luz ? 255 : claro(x + .5, y + .5, z + .5) * 255; S.cabe(); caixas(b, (X, Y, Z, u, v, t, k) => S.v(x + X, y + Y, z + Z, u, v, t, 0, s, l, k), () => { S.quad(); S.cabe(); }); continue; }
     const agua = tipo === 'agua', q = agua ? A : S, brilha = BLOCOS[b].luz;
     for (const f of FACES) {
       const v = pad[o + f.o]; if (opaco[v] || v === b || (agua && y === 0)) continue;
@@ -63,6 +68,7 @@ export function malha({ pad, topos, lamp }) {
 export function cubo(b) { // bloco solto, para a mão e os ícones
   const q = new Balde(64), t = faceTex[b];
   if (BLOCOS[b].tipo === 'planta') for (const s of [1, -1]) { for (const [a, e] of [[0, 0], [1, 0], [1, 1], [0, 1]]) q.v((a - .5) * s, e - .5, 0, a, e, t[0], 0, 240, 0, 0); q.quad(); }
+  else if (BLOCOS[b].caixas) for (const p of BLOCOS[b].porta ? [0, 1] : [0]) caixas(b + p, (X, Y, Z, u, v, t, k) => q.v(BLOCOS[b].porta ? (X - .5) * .55 : X - .5, BLOCOS[b].porta ? (Y + p - 1) * .55 : Y - .5, BLOCOS[b].porta ? (Z - .5) * .55 : Z - .5, u, v, t, 0, 255, BLOCOS[b].luz ? 255 : 0, k), () => { q.quad(); q.cabe(); });
   else for (const f of FACES) { for (const c of f.c) q.v(c.p[0] - .5, c.p[1] - .5, c.p[2] - .5, c.a, c.b, t[f.t], 0, 255, BLOCOS[b].luz ? 255 : 0, f.k); q.quad(); }
   return q.fim();
 }
