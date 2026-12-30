@@ -10,6 +10,7 @@ export const mostra = (w, j, ganho) => w.av.manda(j.ws, { t: 'inv', ...j.inv, ca
 export const soma = (o, k, n) => { o[k] = Math.min(9999, (o[k] || 0) + n); if (o[k] <= 0) delete o[k]; };
 export function da(w, j, mat, n) { soma(j.inv.mat, mat, n); w.sujo = true; mostra(w, j, { [MATERIAIS[mat]]: n }); }
 export function colhe(w, j, b) { const m = DA[BLOCOS[b].nome]; if (m) da(w, j, m, j.inv.obj.Picareta ? 2 : 1); if (b === id.Mato || b === id.Flor) semeia(w, j); }
+export const daAlgo = (b) => BLOCOS[b].nome in DA;
 export function devolve(w, j, b) { const o = BLOCOS[b].objeto; soma(j.inv.obj, o, 1); mostra(w, j, { [o]: 1 }); }
 export const temObjeto = (j, b) => (j.inv.obj[BLOCOS[b].objeto] || 0) > 0;
 export function gasta(w, j, b) { soma(j.inv.obj, BLOCOS[b].objeto, -1); mostra(w, j); }

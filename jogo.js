@@ -362,7 +362,8 @@ function camera() {
     eu.corpo.visible = r > .9;
   } else { cam.position.set(...o); eu.corpo.visible = false; }
   mao.visible = !op.terceira; cam.updateMatrixWorld();
-  alvo = raio(cam.position.toArray(), dir.toArray(), de, de + 6, (b) => BLOCOS[b].tipo !== 'agua'); mira.visible = !!alvo; if (alvo) mira.position.set(alvo.c[0] + .5, alvo.c[1] + .5, alvo.c[2] + .5);
+  const pega = (b) => BLOCOS[b].tipo !== 'agua'; alvo = raio(cam.position.toArray(), dir.toArray(), de, de + 6, pega); if (!alvo && op.terceira) alvo = raio(o, dir.toArray(), 0, 5, pega); // se a mira passar ao lado, vale o que está na frente do boneco
+  mira.visible = !!alvo; if (alvo) mira.position.set(alvo.c[0] + .5, alvo.c[1] + .5, alvo.c[2] + .5);
 }
 
 // mão em primeira pessoa
@@ -383,8 +384,9 @@ function monta(n) { desceCarona(); if (n === eu.mont) n = 0; if (n && eu.voando)
 // ---------------------------------------------------------------- mexer nos blocos
 let ultimaAcao = 0, ultimoGolpe = 0; const outros = new Map();
 function age(agora) {
-  const b0 = ent.quebra && inimigo(); $('bQuebra').lastChild.textContent = eu.arma || b0 ? 'Atacar' : 'Quebrar';
-  if (ent.quebra && (b0 || ARMAS[eu.arma].longe) && eu.vida > 0) { if (agora - ultimoGolpe < ARMAS[eu.arma].espera) return; ultimoGolpe = ultimaAcao = agora; maoGolpe = 1; eu.corpo.userData.golpe = 1; eu.bateu = true; if (ARMAS[eu.arma].longe) { const m = Math.min(ARMAS[eu.arma].alcance, raio(cam.position.toArray(), dir.toArray(), 0, 46, (b) => solido[b])?.d || 99), c = cam.position; dispara(eu.arma, eu.p, eu.yaw, b0 ? [b0.p[0], b0.p[1] + (b0.tipo === 'chefe' ? 2 : .5), b0.p[2]] : [c.x + dir.x * m, c.y + dir.y * m, c.z + dir.z * m]); } else som2('corta'); if (b0) manda({ t: 'golpe', id: b0.id }); return; }
+  const b0 = inimigo(), cercado = [...bichos.values()].some((b) => Math.hypot(b.p[0] - eu.p[0], b.p[2] - eu.p[2]) < 7), ataca = !!b0 || ARMAS[eu.arma].longe && (!alvo || cercado); // com arma na mão também dá para coletar: só atira se houver inimigo ou nada ao alcance
+  { const t = ataca ? 'Atacar' : 'Quebrar', q = $('bQuebra').lastChild; if (q.textContent !== t) q.textContent = t; }
+  if (ent.quebra && ataca && eu.vida > 0) { if (agora - ultimoGolpe < ARMAS[eu.arma].espera) return; ultimoGolpe = ultimaAcao = agora; maoGolpe = 1; eu.corpo.userData.golpe = 1; eu.bateu = true; if (ARMAS[eu.arma].longe) { const m = Math.min(ARMAS[eu.arma].alcance, raio(cam.position.toArray(), dir.toArray(), 0, 46, (b) => solido[b])?.d || 99), c = cam.position; dispara(eu.arma, eu.p, eu.yaw, b0 ? [b0.p[0], b0.p[1] + (b0.tipo === 'chefe' ? 2 : .5), b0.p[2]] : [c.x + dir.x * m, c.y + dir.y * m, c.z + dir.z * m]); } else som2('corta'); if (b0) manda({ t: 'golpe', id: b0.id }); return; }
   if (!ent.quebra && !ent.poe || agora - ultimaAcao < 230 || !alvo) return;
   const q = ent.quebra;
   if (q) { if (BLOCOS[alvo.b].fixo) return; espalha(alvo.c[0] + .5, alvo.c[1] + .5, alvo.c[2] + .5, mediaCor[alvo.b], 12); troca(...alvo.c, 0); som(alvo.b, true); }
@@ -518,7 +520,7 @@ function pintaProsa() {
 function pintaObras() {
   $('listaObras').replaceChildren(...PROJETOS.map((P, n) => { const t = obras[P.nome] || {}, pronto = Object.entries(P.custo).every(([m, q]) => (t[m] || 0) >= q); return el('div', { className: 'obra' + (pronto ? ' pronta' : '') }, el('b', { textContent: P.nome + (pronto ? ': pronto' : '') }), el('p', { textContent: P.frase }), pronto ? null : el('div', { className: 'doacoes' }, ...Object.entries(P.custo).map(([m, q]) => { const f = t[m] || 0, meu = inv.mat[m] || 0; return el('div', { className: 'doa' }, icMat(m), el('span', { textContent: `${MATERIAIS[m]} ${f}/${q}` }), el('div', { className: 'trilho' }, el('i', { style: `width:${Math.min(100, f / q * 100)}%` })), f >= q ? el('span', { textContent: 'Completo' }) : el('button', { className: 'mini', disabled: !meu, textContent: meu ? `Doar ${Math.min(meu, q - f)}` : 'Você não tem', onclick: () => manda({ t: 'doar', n, mat: m }) })); }))); }));
 }
-let bau = null; function pintaBau() { if (!bau) return; const l = Object.keys(MATERIAIS).filter((m) => inv.mat[m] || bau.itens[m]), mexe = (mat, q) => () => manda({ t: 'bau', x: bau.x, y: bau.y, z: bau.z, mat, q }); $('bauLista').replaceChildren(...(l.length ? l.map((m) => { const a = inv.mat[m] || 0, b = bau.itens[m] || 0; return el('div', { className: 'bauLinha' }, icMat(m), el('b', { textContent: MATERIAIS[m] }), el('span', { textContent: 'Com você: ' + a }), el('button', { className: 'mini', disabled: !a, textContent: 'Guardar ' + Math.min(10, a || 10), onclick: mexe(m, 10) }), el('span', { textContent: 'No baú: ' + b }), el('button', { className: 'mini', disabled: !b, textContent: 'Pegar ' + Math.min(10, b || 10), onclick: mexe(m, -10) })); }) : [el('p', { className: 'ajuda', textContent: 'O baú está vazio e você não tem materiais. Quebre blocos da natureza para juntar.' })])); }
+let jaAvisei = false, bau = null; function pintaBau() { if (!bau) return; const l = Object.keys(MATERIAIS).filter((m) => inv.mat[m] || bau.itens[m]), mexe = (mat, q) => () => manda({ t: 'bau', x: bau.x, y: bau.y, z: bau.z, mat, q }); $('bauLista').replaceChildren(...(l.length ? l.map((m) => { const a = inv.mat[m] || 0, b = bau.itens[m] || 0; return el('div', { className: 'bauLinha' }, icMat(m), el('b', { textContent: MATERIAIS[m] }), el('span', { textContent: 'Com você: ' + a }), el('button', { className: 'mini', disabled: !a, textContent: 'Guardar ' + Math.min(10, a || 10), onclick: mexe(m, 10) }), el('span', { textContent: 'No baú: ' + b }), el('button', { className: 'mini', disabled: !b, textContent: 'Pegar ' + Math.min(10, b || 10), onclick: mexe(m, -10) })); }) : [el('p', { className: 'ajuda', textContent: 'O baú está vazio e você não tem materiais. Quebre blocos da natureza para juntar.' })])); }
 function ganhou(g) { for (const [n, q] of Object.entries(g)) { let p = [...$('ganhos').children].find((e) => e.dataset.n === n); if (!p) { p = el('div'); p.dataset.n = n; p.dataset.q = 0; $('ganhos').prepend(p); } p.dataset.q = +p.dataset.q + q; p.textContent = `+${p.dataset.q} ${n}`; clearTimeout(p.fim); p.fim = setTimeout(() => p.remove(), 2200); } while ($('ganhos').childElementCount > 4) $('ganhos').lastChild.remove(); }
 
 // ---------------------------------------------------------------- minimapa
@@ -662,7 +664,7 @@ function recebe(m) {
       feito = new Map(Object.entries(m.edicoes).map(([k, l]) => { const e = new Map(); for (let i = 0; i < l.length; i += 2) e.set(l[i], l[i + 1]); return [k, e]; }));
       limpaMundo(); limpaBichos(); ger = criaGerador(m.semente); eu.ef = {}; desceCarona(); vesteCorpo(); poeMoradores();
       if (!mesma) { $('falas').replaceChildren(); for (const o of [...outros.keys()]) tiraOutro(o); voar(false); empunha(0); eu.pitch = -.12; eu.yaw = m.p ? m.p[3] : 0; vaiPara(m.p || ger.nascer()); } else vaiPara(eu.p);
-      voz.volta(); $('entrada').hidden = true; $('editor').hidden = true; editando = false; $('hud').hidden = false; pintaVida(); pintaMissao(); pintaBarra(); acorda(); break;
+      voz.volta(); ultimoP = ''; $('entrada').hidden = true; $('editor').hidden = true; editando = false; $('hud').hidden = false; pintaVida(); pintaMissao(); pintaBarra(); acorda(); break;
     }
     case 'sinal': voz.sinal(m.de, m.d); break;
     case 'pessoas': dono = m.dono; livre = m.livre; lista = m.lista; voz.lista(meuId, lista, m.gelo); for (const j of m.lista) if (j.id !== meuId) poeOutro(j); for (const i of [...outros.keys()]) if (!m.lista.some((j) => j.id === i)) tiraOutro(i); $('nPessoas').textContent = lista.length; if (aberto === 'menu') pintaPessoas(); break;
@@ -673,7 +675,8 @@ function recebe(m) {
     case 'chat': fala(m); break;
     case 'missao': mis = m; pintaMissao(); if (sala) pintaItens(); break;
     case 'feito': faixa(m.texto); som2('feito'); break;
-    case 'inv': inv = { mat: m.mat, obj: m.obj, armas: m.armas, animais: m.animais, casa: m.casa }; if (m.ganho) { const s = Object.keys(m.ganho).find((k) => k.startsWith('Semente')); if (s && !barra.some((b) => BLOCOS[b].cultivo)) { barra[4] = ID[s]; guarda.poe('barra', barra); if (sala && !$('hud').hidden) { pintaBarra(); faixa('Você achou sementes! Plante no capim com Colocar'); } } } if (aberto === 'prosa') pintaProsa(); if (aberto === 'obras') pintaObras(); if (m.ganho) ganhou(m.ganho); if (sala && !$('hud').hidden && barra.some((b) => BLOCOS[b].objeto)) pintaBarra(); if (aberto === 'oficina') pintaOficina(); if (aberto === 'bau') pintaBau(); break;
+    case 'inv': inv = { mat: m.mat, obj: m.obj, armas: m.armas, animais: m.animais, casa: m.casa }; if (m.ganho) { const s = Object.keys(m.ganho).find((k) => k.startsWith('Semente')); if (s && !barra.some((b) => BLOCOS[b].cultivo)) { barra[4] = ID[s]; guarda.poe('barra', barra); if (sala && !$('hud').hidden) { pintaBarra(); faixa('Você achou sementes! Plante no capim com Colocar'); } } } if (aberto === 'prosa') pintaProsa(); if (aberto === 'obras') pintaObras(); if (m.ganho) ganhou(m.ganho); [...$('barra').children].forEach((v, i) => { const q = v.querySelector('em'); if (q) q.textContent = inv.obj[BLOCOS[barra[i]].objeto] || 0; }); if (aberto === 'oficina') pintaOficina(); if (aberto === 'bau') pintaBau(); break;
+    case 'semGanho': if (!jaAvisei) { jaAvisei = true; avisa('Bloco colocado por alguém não dá material. Procure na natureza.'); } break;
     case 'criou': { const r = RECEITAS[m.n]; som2('feito'); if (r.arma) { faixa(r.faz + ' pronto! Já está na sua mão'); empunha(r.arma); } else if (ID[r.faz] && !barra.includes(ID[r.faz])) { barra[5] = ID[r.faz]; guarda.poe('barra', barra); faixa(r.faz + ' pronto! Está na sua barra de blocos'); pintaBarra(); } break; }
     case 'bau': bau = m; if (aberto !== 'bau') { nota(160, 260, .2, 'triangle', .12); abre('bau'); } pintaBau(); break;
     case 'raio': raioTorto([m.a[0], m.a[1] + .5, m.a[2]], [m.b[0], m.b[1] + .5, m.b[2]]); break;

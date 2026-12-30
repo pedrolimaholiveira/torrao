@@ -161,7 +161,7 @@ function bloco(w, j, m) {
     if (N.porta) { const cima = y + 1 < ALT ? BLOCOS[av.blocoDoMundo(w, x, y + 1, z)] : null; if (!cima || !['ar', 'planta', 'agua'].includes(cima.tipo)) { manda(j.ws, { t: 'nega', x, y: y + 1, z, b: null }); return nega('A porta precisa de dois blocos livres de altura.'); } of.gasta(w, j, b); poe(x, y, z, b + eixo * 4); return poe(x, y + 1, z, b + eixo * 4 + 1); }
     of.gasta(w, j, b);
   }
-  if (!b && A.objeto) of.devolve(w, j, atual); else if (!b && natural && atual) of.colhe(w, j, atual);
+  if (!b && A.objeto) of.devolve(w, j, atual); else if (!b && natural && atual) of.colhe(w, j, atual); else if (!b && of.daAlgo(atual)) manda(j.ws, { t: 'semGanho' });
   if (!mapa) w.edicoes.set(k, mapa = new Map());
   if (!mapa.has(i)) w.n++;
   mapa.set(i, b); w.sujo = true;

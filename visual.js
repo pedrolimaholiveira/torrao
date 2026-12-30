@@ -59,7 +59,7 @@ export const vidaMax = (n) => Math.min(40, 20 + (n - 1) * 2);
 export const MATERIAIS = { madeira: 'Madeira', pedra: 'Pedra', barro: 'Barro', fibra: 'Fibra', caco: 'Caco', cristal: 'Cristal', brasa: 'Brasa', milho: 'Milho', morango: 'Morango', abobora: 'Abóbora', cenoura: 'Cenoura' };
 export const COLHEITA = ['milho', 'morango', 'abobora', 'cenoura'], SEMENTES = ['milho', 'morango', 'abóbora', 'cenoura'].map((n) => 'Semente de ' + n);
 // Que material cada bloco natural dá ao ser quebrado.
-export const DA = { Tronco: 'madeira', Pedra: 'pedra', 'Rocha vulcânica': 'pedra', 'Pedra talhada': 'pedra', 'Terra vermelha': 'barro', 'Barro rachado': 'barro', Capim: 'barro', Folhas: 'fibra', 'Ipê-amarelo': 'fibra', 'Ipê-rosa': 'fibra', Pinho: 'fibra', Mato: 'fibra', Flor: 'fibra', Cogumelo: 'fibra', Palha: 'fibra', Mandacaru: 'fibra', 'Louça': 'caco', 'Louça pintada': 'caco', 'Louça trincada': 'caco', Cristal: 'cristal', Brasa: 'brasa' };
+export const DA = { Tronco: 'madeira', Pedra: 'pedra', 'Rocha vulcânica': 'pedra', 'Pedra talhada': 'pedra', 'Terra vermelha': 'barro', 'Barro rachado': 'barro', Capim: 'barro', Folhas: 'fibra', 'Ipê-amarelo': 'fibra', 'Ipê-rosa': 'fibra', Pinho: 'fibra', Mato: 'fibra', Flor: 'fibra', Cogumelo: 'fibra', Palha: 'fibra', Mandacaru: 'fibra', 'Louça': 'caco', 'Louça pintada': 'caco', 'Louça trincada': 'caco', Cristal: 'cristal', Brasa: 'brasa', 'Poeira lunar': 'pedra', Areia: 'barro', 'Esmalte negro': 'caco' };
 export const RECEITAS = [
   { faz: 'Bancada', grupo: 'Objetos', custo: { madeira: 6, pedra: 2 }, solta: true, frase: 'Estação de criação. Libera todas as receitas' },
   { faz: 'Porta', grupo: 'Objetos', custo: { madeira: 5 }, frase: 'Abre e fecha. Segura monstros do lado de fora' },
