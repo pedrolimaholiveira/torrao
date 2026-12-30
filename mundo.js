@@ -4,6 +4,16 @@ export const L = 16;          // lado de cada pedaço
 export const ALT = 64;        // altura do mundo
 export const MAR = 20;        // nível do mar
 export const LIMITE = 2000;   // o mundo vai de -2000 a 2000
+// Os planetas dividem o mesmo mapa, separados por 10000 blocos no eixo x.
+export const PASSO = 10000;
+export const PLANETAS = [
+  { nome: 'Torrão', frase: 'Sua casa. Verde, calmo e bom para construir.', grav: 1, cor: '#6fae3a' },
+  { nome: 'Caco', frase: 'Um planeta de louça quebrada, sempre no escuro. Algo se mexe entre as xícaras.', grav: 1, cor: '#cfd8ee', perigo: true },
+  { nome: 'Lumi', frase: 'Lua de cristais acesos. Aqui você pula muito mais alto.', grav: .38, cor: '#b79bea' },
+  { nome: 'Fornalha', frase: 'Rocha preta, brasa e calor. Leve companhia.', grav: 1, cor: '#e0592b', perigo: true },
+];
+export const planetaDe = (x) => Math.min(PLANETAS.length - 1, Math.max(0, Math.round(x / PASSO)));
+export const dentro = (x, z) => Math.abs(z) <= LIMITE && Math.abs(x - planetaDe(x) * PASSO) <= LIMITE;
 
 // tipo: 'cubo' (opaco), 'vidro', 'agua', 'planta'. A ordem define o número salvo: só acrescente no fim.
 const B = [
@@ -36,6 +46,19 @@ const B = [
   { nome: 'Rocha-mãe', tipo: 'cubo', faces: ['rochaMae'], fixo: true },
   { nome: 'Pinho', tipo: 'cubo', faces: ['araucaria'] },
   { nome: 'Pedra talhada', tipo: 'cubo', faces: ['talhada'] },
+  { nome: 'Louça', tipo: 'cubo', faces: ['louca'] },
+  { nome: 'Louça pintada', tipo: 'cubo', faces: ['loucaAzul'] },
+  { nome: 'Louça trincada', tipo: 'cubo', faces: ['loucaTrinca'] },
+  { nome: 'Esmalte negro', tipo: 'cubo', faces: ['esmalte'] },
+  { nome: 'Brasa', tipo: 'cubo', faces: ['brasa'], luz: true },
+  { nome: 'Comando do foguete', tipo: 'portal', faces: ['passagem'], luz: true, fixo: true },
+  { nome: 'Casco', tipo: 'cubo', faces: ['casco'] },
+  { nome: 'Casco laranja', tipo: 'cubo', faces: ['cascoLaranja'] },
+  { nome: 'Painel', tipo: 'cubo', faces: ['casco', 'painel', 'casco'], luz: true },
+  { nome: 'Poeira lunar', tipo: 'cubo', faces: ['poeira'] },
+  { nome: 'Cristal', tipo: 'cubo', faces: ['cristal'], luz: true },
+  { nome: 'Cogumelo', tipo: 'cubo', faces: ['cogumelo', 'cogumelo', 'cogumeloBaixo'] },
+  { nome: 'Rocha vulcânica', tipo: 'cubo', faces: ['vulcanica'] },
 ];
 export const BLOCOS = B;
 export const id = Object.fromEntries(B.map((b, i) => [b.nome, i]));
@@ -152,7 +175,77 @@ export function criaGerador(semente) {
   const memoCel = new Map();
   function construcaoEm(cx, cz) { const k = cx + ',' + cz; if (!memoCel.has(k)) memoCel.set(k, construcao(cx, cz)); return memoCel.get(k); }
 
-  function pedaco(cx, cz) {
+  // ---------- foguete e outros planetas ----------
+  const [LOUCA, PINTADA, TRINCA, ESMALTE, BRASA, COMANDO, CASCO, LARANJA, PAINEL, POEIRA, CRISTAL, COGU, VULC] = ['Louça', 'Louça pintada', 'Louça trincada', 'Esmalte negro', 'Brasa', 'Comando do foguete', 'Casco', 'Casco laranja', 'Painel', 'Poeira lunar', 'Cristal', 'Cogumelo', 'Rocha vulcânica'].map((n) => id[n]);
+  const PISO = 26; let memoFog = null;
+  function foguetes() { // onde o foguete pousa em cada planeta
+    if (memoFog) return memoFog;
+    const n = nascer(), x0 = Math.floor(n[0]), z0 = Math.floor(n[2]); let m = null;
+    for (const r of [26, 34, 44]) for (let a = 0; a < 16; a++) {
+      const x = x0 + Math.round(Math.cos(a / 8 * Math.PI) * r), z = z0 + Math.round(Math.sin(a / 8 * Math.PI) * r), hs = [[0, 0], [-3, -3], [3, -3], [-3, 3], [3, 3], [0, 6]].map(([i, k]) => coluna(x + i, z + k).h), dif = Math.max(...hs) - Math.min(...hs);
+      if (Math.min(...hs) > MAR + 1 && (!m || dif < m.dif)) m = { x, y: hs[0], z, dif };
+    }
+    m ||= { x: x0 + 26, y: Math.max(MAR + 1, coluna(x0 + 26, z0).h), z: z0 };
+    return (memoFog = PLANETAS.map((_, i) => (i ? { x: i * PASSO, y: PISO, z: 0 } : m)));
+  }
+  function foguete({ x, y, z }, poe) {
+    for (let i = -4; i <= 4; i++) for (let k = -4; k <= 5; k++) { if (Math.abs(i) + Math.abs(k) > 7) continue; for (let j = 0; j < 5; j++) poe(x + i, y - j, z + k, j ? TALHADA : (i + k) & 1 ? CASCO : TALHADA); for (let j = 1; j <= 14; j++) poe(x + i, y + j, z + k, 0); }
+    for (let j = 1; j <= 9; j++) for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) {
+      const q = Math.max(Math.abs(i), Math.abs(k)), canto = Math.abs(i) === 2 && Math.abs(k) === 2; if (canto || q < 2 && j !== 6) continue;
+      if (k === 2 && Math.abs(i) < 2 && j <= 3) continue; // porta
+      poe(x + i, y + j, z + k, q < 2 ? CASCO : j === 5 || j === 9 ? LARANJA : j === 7 && !(i && k) ? VIDRO : j === 4 && k === 2 ? PAINEL : CASCO);
+    }
+    for (const [i, k] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) { for (let j = 1; j <= 3; j++) poe(x + i, y + j, z + k, LARANJA); poe(x + i * 1.5, y + 1, z + k * 1.5, LARANJA); }
+    for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { poe(x + i, y + 10, z + k, CASCO); poe(x + i, y + 11, z + k, i && k ? 0 : LARANJA); }
+    poe(x, y + 12, z, LARANJA); poe(x, y + 13, z, LAMPIAO);
+    for (const i of [-1, 1]) { poe(x + i, y + 1, z - 1, PAINEL); poe(x + i, y + 2, z - 1, CASCO); }
+    poe(x, y + 1, z - 1, COMANDO); poe(x, y + 2, z - 1, COMANDO);
+  }
+  const ARENA = { x: PASSO + 64, z: 0, r: 17 };
+  const altares = (p) => [[-40, 45], [12, -58], [54, 42]].map(([x, z]) => ({ x: p * PASSO + x, z: p === 3 ? -z : z }));
+  const ALT_P = { 1: [], 2: altares(2), 3: altares(3) };
+  function colunaP(p, X, z) {
+    const x = X - p * PASSO; let h, plano = 0;
+    const perto = (px, pz, r) => { plano = Math.max(plano, 1 - passo(r, r + 9, Math.hypot(X - px, z - pz))); };
+    if (p === 1) h = 24 + Math.round(fbm(x / 55, z / 55, 2000, 3) * 6) * 2;
+    else if (p === 2) { // crateras
+      h = 25 + fbm(x / 60, z / 60, 3000, 3) * 9; const G = 38;
+      for (let a = Math.floor(x / G) - 1; a <= Math.floor(x / G) + 1; a++) for (let b = Math.floor(z / G) - 1; b <= Math.floor(z / G) + 1; b++) { const r = 6 + sorte(a, b, 100) * 10, d = Math.hypot(x - (a + sorte(a, b, 101)) * G, z - (b + sorte(a, b, 102)) * G) / r; if (d < 1) h -= (1 - d * d) * r * .5; else if (d < 1.35) h += (1.35 - d) * 6; }
+    } else { const m = fbm(x / 70, z / 70, 4000, 3); h = 22 + m * 6 + passo(.1, .22, m) * 9 + passo(.32, .42, m) * 8; }
+    perto(p * PASSO, 0, 9); if (p === 1) perto(ARENA.x, ARENA.z, ARENA.r); for (const a of ALT_P[p]) perto(a.x, a.z, 4);
+    h = Math.min(ALT - 20, Math.max(6, Math.round(mix(h, PISO, plano))));
+    return { h, plano, fenda: !plano && (p === 1 || p === 3) && Math.abs(r2(x / 34, z / 34, 2100 + p)) < (p === 1 ? .04 : .055), bioma: PLANETAS[p].nome };
+  }
+  function pedacoP(p, cx, cz) {
+    const d = new Uint8Array(L * L * ALT), x0 = cx * L, z0 = cz * L;
+    for (let z = 0; z < L; z++) for (let x = 0; x < L; x++) {
+      const X = x0 + x, Z = z0 + z, c = colunaP(p, X, Z), mancha = fbm(X / 13, Z / 13, 2300, 2), fundo = p === 1 ? 8 : Math.max(5, c.h - 7), topo = c.fenda ? fundo : c.h;
+      const pele = p === 1 ? (mancha > .22 ? PINTADA : mancha < -.3 ? TRINCA : LOUCA) : p === 2 ? POEIRA : mancha > .3 ? TERRA : VULC;
+      const miolo = (y) => (p === 1 ? ((y >> 1) & 1 ? TRINCA : ESMALTE) : p === 2 ? (sorte(X + y * 31, Z, 71) < .02 ? CRISTAL : PEDRA) : (y >> 2) & 1 ? VULC : TERRA);
+      for (let y = 0; y <= topo; y++) d[indice(x, y, z)] = y === 0 ? MAE : c.fenda && y === topo ? (p === 3 || sorte(X, Z, 70) < .12 ? BRASA : ESMALTE) : y > topo - 3 && !c.fenda ? pele : miolo(y);
+      const da = Math.hypot(X - ARENA.x, Z - ARENA.z); if (p === 1 && da < ARENA.r) d[indice(x, c.h, z)] = Math.floor(da / 3) & 1 ? PINTADA : LOUCA;
+    }
+    const poe = (X, y, Z, b) => { const x = X - x0, z = Z - z0; if (x >= 0 && z >= 0 && x < L && z < L && y > 0 && y < ALT) d[indice(x, y, z)] = b; };
+    const G = p === 2 ? 11 : 15;
+    for (let a = Math.floor((x0 - 6) / G); a <= Math.floor((x0 + 22) / G); a++) for (let b = Math.floor((z0 - 6) / G); b <= Math.floor((z0 + 22) / G); b++) {
+      if (sorte(a, b, 80 + p) > (p === 1 ? .42 : p === 2 ? .5 : .3)) continue;
+      const x = a * G + 3 + Math.floor(sorte(a, b, 81) * (G - 6)), z = b * G + 3 + Math.floor(sorte(a, b, 82) * (G - 6)), c = colunaP(p, x, z), t = sorte(a, b, 83); if (c.plano || c.fenda) continue;
+      if (p === 1) { // pilhas de xícaras gigantes
+        let ox = 0; const n = 1 + Math.floor(t * 4);
+        for (let k = 0; k < n; k++) { const y = c.h + 1 + k * 4, cor = (a + b + k) & 1 ? PINTADA : LOUCA; for (let j = 0; j < 4; j++) for (let i = -2; i <= 2; i++) for (let m = -2; m <= 2; m++) { const q = Math.hypot(i, m); if (q <= (j ? 2.6 : 1.8) && (j === 0 || j === 3 && k < n - 1 || q > 1.5)) poe(x + ox + i, y + j, z + m, sorte(x + i, z + m + y * 7, 84) < .12 ? TRINCA : cor); } poe(x + ox + 3, y + 1, z, cor); poe(x + ox + 3, y + 2, z, cor); ox += sorte(a, b, 90 + k) < .5 ? 1 : -1; }
+        if (sorte(a, b, 85) < .35) poe(x, c.h + 2, z, BRASA);
+      } else if (p === 2 && t < .55) { const h = 3 + Math.floor(t * 10); for (let j = -1; j < h; j++) { const q = Math.floor(j / 3); poe(x + (t < .25 ? q : 0), c.h + 1 + j, z + (t < .25 ? 0 : q), CRISTAL); if (j < h - 3) { poe(x + 1, c.h + 1 + j, z, CRISTAL); poe(x, c.h + 1 + j, z + 1, CRISTAL); } } }
+      else if (p === 2) { const h = 4 + Math.floor(t * 6); for (let j = 1; j <= h; j++) poe(x, c.h + j, z, CAL); for (let j = 0; j < 3; j++) for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) { const q = Math.hypot(i, k), R = [3.2, 2.5, 1.3][j]; if (q <= R && (j || q > 1.6)) poe(x + i, c.h + h + j, z + k, COGU); } }
+      else { const h = 3 + Math.floor(t * 9); for (let j = -2; j < h; j++) { const R = 2.4 * (1 - j / h); for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) if (Math.hypot(i, k) <= R) poe(x + i, c.h + 1 + j, z + k, VULC); } poe(x, c.h + h, z, BRASA); } // chaminés
+    }
+    for (const a of ALT_P[p]) { const luz = p === 2 ? CRISTAL : BRASA, col = p === 2 ? CASCO : LARANJA; for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) if (Math.hypot(i, k) < 3.5) poe(a.x + i, PISO, a.z + k, TALHADA); for (const [i, k] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { for (let j = 0; j < 5; j++) poe(a.x + i, PISO + j, a.z + k, col); poe(a.x + i, PISO + 5, a.z + k, luz); } }
+    if (p === 1) for (let q = 0; q < 12; q++) { if (q === 6) continue; const x = Math.round(ARENA.x + Math.cos(q / 6 * Math.PI) * 18), z = Math.round(ARENA.z + Math.sin(q / 6 * Math.PI) * 18), h = 3 + q % 3 * 2; for (let j = 1; j <= h; j++) poe(x, PISO + j, z, j & 1 ? LOUCA : PINTADA); poe(x, PISO + h + 1, z, BRASA); }
+    foguete(foguetes()[p], poe);
+    return d;
+  }
+
+  function pedaco(cx, cz, semPortal) {
+    const p = planetaDe(cx * L); if (p) return pedacoP(p, cx, cz);
     const d = new Uint8Array(L * L * ALT), x0 = cx * L, z0 = cz * L, M = 4, W = L + 2 * M, cols = new Array(W * W);
     for (let k = 0; k < W; k++) for (let i = 0; i < W; i++) cols[k * W + i] = coluna(x0 + i - M, z0 + k - M);
     // ruído das cavernas em grade 4x4x4, interpolado
@@ -185,6 +278,7 @@ export function criaGerador(semente) {
     for (let a = Math.floor((x0 - 6) / CEL); a <= Math.floor((x0 + 22) / CEL); a++) for (let b = Math.floor((z0 - 6) / CEL); b <= Math.floor((z0 + 22) / CEL); b++) {
       const c = construcaoEm(a, b); if (c && c.x > x0 - 6 && c.x < x0 + 22 && c.z > z0 - 6 && c.z < z0 + 22) ergue(c, poe);
     }
+    if (!semPortal) { const f = foguetes()[0]; if (f.x > x0 - 6 && f.x < x0 + 22 && f.z > z0 - 7 && f.z < z0 + 22) foguete(f, poe); }
     return d;
   }
 
@@ -193,11 +287,13 @@ export function criaGerador(semente) {
     for (let r = 0; r < 60; r++) for (let a = 0; a < 16; a++) {
       const x = Math.round(Math.cos(a / 8 * Math.PI) * r * 12), z = Math.round(Math.sin(a / 8 * Math.PI) * r * 12), c = coluna(x, z);
       if (c.bioma !== 'campo' || c.h > 34) continue;
-      const d = pedaco(Math.floor(x / L), Math.floor(z / L)), lx = ((x % L) + L) % L, lz = ((z % L) + L) % L;
+      const d = pedaco(Math.floor(x / L), Math.floor(z / L), true), lx = ((x % L) + L) % L, lz = ((z % L) + L) % L;
       let livre = true; for (let y = c.h + 1; y < ALT; y++) if (solido[d[indice(lx, y, lz)]]) livre = false;
       if (livre && solido[d[indice(lx, c.h, lz)]]) return [x + .5, c.h + 1.01, z + .5];
     }
     const c = coluna(0, 0); return [.5, Math.max(c.h, MAR) + 12, .5];
   }
-  return { pedaco, coluna, nascer, construcaoEm, CEL };
+  const altar = (a) => [a.x + .5, PISO + 1.01, a.z + .5];
+  const chegada = (p) => { const f = foguetes()[p]; return [f.x + .5, f.y + 1.01, f.z + 4.5]; };
+  return { pedaco, coluna, nascer, construcaoEm, foguetes, chegada, altares: (p) => (ALT_P[p] || []).map(altar), arena: { p: [ARENA.x + .5, PISO + 1.01, ARENA.z + .5], r: ARENA.r }, CEL };
 }

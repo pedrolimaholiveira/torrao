@@ -1,8 +1,15 @@
 # Torrão
 
-Mundo de blocos em 3D para explorar e construir com a turma pelo navegador do celular ou do computador. Até 20 pessoas por mundo.
+Aventura espacial em blocos, em 3D, para jogar com a turma pelo navegador do celular ou do computador. Até 20 pessoas por mundo.
 
-Esta é a etapa 1: exploração, construção e multiplayer. Os blocos são livres e sem limite de quantidade.
+## Atualizar da versão 1 para a 2
+
+1. Descompacte o novo `torrao.zip`.
+2. No GitHub, abra o repositório `torrao`, clique em **Add file** e em **Upload files**.
+3. Arraste **todos** os arquivos de dentro da pasta e clique em **Commit changes**. Os de mesmo nome são trocados e os novos entram.
+4. O Render publica sozinho em alguns minutos. O link, o banco de dados e os mundos continuam os mesmos.
+
+Nos mundos antigos aparece um foguete perto do ponto inicial. O que vocês construíram fica.
 
 ## Publicar na internet
 
@@ -39,17 +46,29 @@ Para testar com duas pessoas no mesmo computador, abra a segunda em uma janela a
 | Correr | Arrastar mais longe | Ctrl |
 | Olhar | Arrastar do lado direito | Mouse |
 | Quebrar, colocar | Botões | Clique esquerdo, direito |
+| Atacar | Mesmo botão de Quebrar | Clique esquerdo |
+| Trocar arma | Botão da espada | Q |
+| Montar | Botão Montar | G |
 | Voar | Dois toques em Pular | Espaço duas vezes ou F |
 | Trocar 1ª e 3ª pessoa | Botão da câmera | V |
 | Escolher blocos | Barra de baixo | 1 a 6, E |
 
+- **Viajar:** entre no foguete e escolha o planeta. Torrão é seguro. Lumi tem gravidade fraca. Caco e Fornalha têm monstros.
+- **História:** 3 cristais na Lumi, 3 brasas na Fornalha, 10 monstros e a chefe Dona Louça no Caco. A seta amarela mostra o caminho.
+- **Depois da história:** expedições sorteadas, cada vez mais difíceis, sem fim.
+- **Níveis:** dão mais vida e força e liberam o jipe (2), a ema e o martelo (3), a onça e o lança-faísca (5) e a moto (7).
+- Quem cria o mundo pode recomeçar as missões pelo menu, sem apagar as construções.
+- **Instalar como app:** no Android, use o botão Instalar na tela inicial, quando aparecer, ou o menu do Chrome. No iPhone, toque em Compartilhar e em Adicionar à Tela de Início.
 - O código de 5 letras é a chave do mundo: quem tem o código entra.
 - Quem cria o mundo pode tirar pessoas e decidir se os outros constroem.
 - A identidade de cada um fica no navegador. Se limpar os dados, a pessoa entra como nova, e quem criou o mundo perde o comando dele.
 
 ## Arquivos
 
-- `mundo.js`: blocos, relevo, árvores e construções
-- `jogo.js`: gráficos, controles e física
+- `mundo.js`: blocos, planetas, relevo e construções
+- `aventura.js`: monstros, vida, missões e expedições
+- `visual.js`: roupas, armas, montarias e níveis
+- `bonecos.js`: modelos 3D
+- `jogo.js`, `malha.js`, `trabalho.js`: gráficos, controles, clima e física
 - `server.js`: multiplayer e salvamento
 - `licencas.txt`: licenças da Three.js e das fontes

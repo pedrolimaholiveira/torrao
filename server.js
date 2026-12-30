@@ -6,7 +6,9 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { ALT, BLOCOS, LIMITE, podeColocar } from './mundo.js';
+import { ALT, BLOCOS, dentro, podeColocar } from './mundo.js';
+import { PRONTOS, visualValido } from './visual.js';
+import * as av from './aventura.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -36,11 +38,11 @@ async function abreArmazem() {
 const armazem = await abreArmazem();
 
 // ---------- arquivos ----------
-const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', woff2: 'font/woff2' };
+const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', woff2: 'font/woff2', png: 'image/png', webmanifest: 'application/manifest+json' };
 const cache = new Map();
-for (const nome of ['index.html', 'jogo.js', 'mundo.js', 'three.js', 'titulo.woff2', 'texto.woff2']) {
+for (const nome of ['index.html', 'jogo.js', 'mundo.js', 'malha.js', 'trabalho.js', 'bonecos.js', 'visual.js', 'three.js', 'app.webmanifest', 'icone-192.png', 'icone-512.png', 'titulo.woff2', 'texto.woff2']) {
   const cru = fs.readFileSync(path.join(AQUI, nome)), ext = nome.split('.').pop();
-  cache.set('/' + nome, { cru, gz: ext === 'woff2' ? null : zlib.gzipSync(cru), tipo: TIPOS[ext], tag: '"' + crypto.createHash('sha1').update(cru).digest('hex').slice(0, 16) + '"' });
+  cache.set('/' + nome, { cru, gz: ['woff2', 'png'].includes(ext) ? null : zlib.gzipSync(cru), tipo: TIPOS[ext], tag: '"' + crypto.createHash('sha1').update(cru).digest('hex').slice(0, 16) + '"' });
 }
 cache.set('/', cache.get('/index.html'));
 const servidor = http.createServer((req, res) => {
@@ -56,20 +58,21 @@ const servidor = http.createServer((req, res) => {
 const mundos = new Map();      // abertos agora
 const abrindo = new Map();     // evita carregar o mesmo mundo duas vezes
 const limpa = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const visual = (v) => ['pele', 'roupa', 'chapeu'].map((k) => (Number.isInteger(v?.[k]) && v[k] >= 0 && v[k] < 8 ? v[k] : 0));
+const visual = (v) => (visualValido(v) ? v : PRONTOS.Zoe);
 const manda = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const todos = (w, m, menos) => { const t = JSON.stringify(m); for (const j of w.on.values()) if (j !== menos && j.ws.readyState === 1) j.ws.send(t); };
 
 function monta(codigo, d) {
   const w = { codigo, semente: d.semente, dono: d.dono, livre: d.livre !== false, inicio: d.inicio ?? 0, edicoes: new Map(), n: 0, pessoas: d.pessoas || {}, fora: new Set(d.fora || []), on: new Map(), sujo: false, criado: d.criado };
   for (const [k, lista] of Object.entries(d.edicoes || {})) { const m = new Map(); for (let i = 0; i < lista.length; i += 2) m.set(lista[i], lista[i + 1]); w.edicoes.set(k, m); w.n += m.size; }
+  av.prepara(w, d.aventura, todos, manda);
   return w;
 }
 const edicoesJSON = (w) => { const o = {}; for (const [k, m] of w.edicoes) { const l = []; for (const [i, b] of m) l.push(i, b); o[k] = l; } return o; };
 function salva(w) {
   if (!w.sujo) return w.salvando || Promise.resolve();
   w.sujo = false;
-  const dados = { semente: w.semente, dono: w.dono, livre: w.livre, inicio: w.inicio, criado: w.criado, pessoas: w.pessoas, fora: [...w.fora], edicoes: edicoesJSON(w) };
+  const dados = { semente: w.semente, dono: w.dono, livre: w.livre, inicio: w.inicio, criado: w.criado, pessoas: w.pessoas, fora: [...w.fora], aventura: w.av.m, edicoes: edicoesJSON(w) };
   w.salvando = (w.salvando || Promise.resolve()).then(() => armazem.grava(w.codigo, dados)).catch((e) => { console.error('Erro ao salvar o mundo', w.codigo, e.message); w.sujo = true; });
   return w.salvando;
 }
@@ -105,7 +108,7 @@ process.on('SIGTERM', encerra); process.on('SIGINT', encerra);
 
 // ---------- jogadores ----------
 const publico = (j) => ({ id: j.id, nome: j.nome, visual: j.visual, p: j.p });
-function lembra(w, j) { if (j.p) { w.pessoas[j.chave] = { id: j.id, p: j.p.map((v) => Math.round(v * 100) / 100) }; w.sujo = true; } }
+function lembra(w, j) { if (j.p) { w.pessoas[j.chave] = { id: j.id, p: j.p.map((v) => Math.round(v * 100) / 100), xp: j.xp }; w.sujo = true; } }
 const pessoas = (w) => ({ t: 'pessoas', dono: w.on.size ? [...w.on.values()].find((j) => j.chave === w.dono)?.id ?? null : null, livre: w.livre, lista: [...w.on.values()].map(publico) });
 
 function entra(ws, w, m) {
@@ -116,10 +119,10 @@ function entra(ws, w, m) {
   if (w.on.size >= MAX_JOGADORES) return manda(ws, { t: 'erro', sair: true, texto: `Este mundo está cheio (${MAX_JOGADORES} pessoas).` });
   if (!w.dono) { w.dono = chave; w.sujo = true; }
   const antes = w.pessoas[chave];
-  const j = { ws, chave, id: antes?.id || crypto.randomBytes(4).toString('hex'), nome: limpa(m.nome, 14) || 'Sem nome', visual: visual(m.visual), p: antes?.p || null, novo: true };
+  const j = { ws, chave, id: antes?.id || crypto.randomBytes(4).toString('hex'), nome: limpa(m.nome, 14) || 'Sem nome', visual: visual(m.visual), p: antes?.p || null, xp: antes?.xp || 0, novo: true };
   ws.jogador = j; ws.mundo = w;
-  manda(ws, { t: 'entrou', id: j.id, chave, codigo: w.codigo, semente: w.semente, hora: (Date.now() - w.inicio) % DIA, dia: DIA, p: j.p, edicoes: edicoesJSON(w) });
-  w.on.set(j.id, j);
+  manda(ws, { t: 'entrou', id: j.id, chave, codigo: w.codigo, semente: w.semente, hora: (Date.now() - w.inicio) % DIA, total: Date.now() - w.inicio, dia: DIA, p: j.p, edicoes: edicoesJSON(w) });
+  w.on.set(j.id, j); av.chega(w, j);
   todos(w, pessoas(w));
   if (!velho) todos(w, { t: 'chat', texto: `${j.nome} chegou.` }, j);
 }
@@ -130,7 +133,7 @@ function sai(ws) {
 }
 function bloco(w, j, m) {
   const { x, y, z, b } = m;
-  if (![x, y, z].every(Number.isInteger) || Math.abs(x) > LIMITE || Math.abs(z) > LIMITE || y < 1 || y >= ALT) return;
+  if (![x, y, z].every(Number.isInteger) || !dentro(x, z) || y < 1 || y >= ALT) return;
   const cx = Math.floor(x / 16), cz = Math.floor(z / 16), k = cx + ',' + cz, i = y * 256 + (z - cz * 16) * 16 + (x - cx * 16);
   let mapa = w.edicoes.get(k);
   const nega = (texto) => manda(j.ws, { t: 'nega', x, y, z, b: mapa?.has(i) ? mapa.get(i) : null, texto });
@@ -138,6 +141,7 @@ function bloco(w, j, m) {
   if (!w.livre && j.chave !== w.dono) return nega('Só quem criou o mundo pode mexer nos blocos agora.');
   if (!j.p || Math.hypot(j.p[0] - x - .5, j.p[1] + 1 - y, j.p[2] - z - .5) > 12) return nega();
   if (!mapa?.has(i) && w.n >= MAX_EDICOES) return nega('Este mundo chegou ao limite de blocos mudados.');
+  if (BLOCOS[av.blocoDoMundo(w, x, y, z)].fixo) return nega();
   if (!mapa) w.edicoes.set(k, mapa = new Map());
   if (!mapa.has(i)) w.n++;
   mapa.set(i, b); w.sujo = true;
@@ -162,8 +166,11 @@ async function trata(ws, m) {
   }
   const w = ws.mundo, j = ws.jogador, dono = w.dono === j.chave;
   switch (m.t) {
-    case 'p': { const p = m.p; if (Array.isArray(p) && p.length === 6 && p.every(Number.isFinite) && Math.abs(p[0]) <= LIMITE + 9 && Math.abs(p[2]) <= LIMITE + 9 && Math.abs(p[1]) < 200) { j.p = p; j.novo = true; } return; }
+    case 'p': { const p = m.p; if (Array.isArray(p) && p.length === 6 && p.every(Number.isFinite) && dentro(p[0], p[2]) && Math.abs(p[1]) < 200) { j.p = p; j.novo = true; } return; }
     case 'bloco': return bloco(w, j, m);
+    case 'golpe': return av.golpe(w, j, m.id);
+    case 'visual': if (visualValido(m.visual)) { j.visual = m.visual; todos(w, pessoas(w)); } return;
+    case 'recomecar': if (dono) { av.prepara(w, null, todos, manda); w.sujo = true; todos(w, av.missao(w)); todos(w, { t: 'chat', texto: 'As missões recomeçaram.' }); } return;
     case 'chat': { const texto = limpa(m.texto, 120); if (texto) todos(w, { t: 'chat', nome: j.nome, id: j.id, texto }); return; }
     case 'livre': if (dono) { w.livre = !!m.v; w.sujo = true; todos(w, pessoas(w)); todos(w, { t: 'chat', texto: w.livre ? 'Todo mundo pode construir.' : 'Agora só quem criou o mundo constrói.' }); } return;
     case 'tirar': {
@@ -179,6 +186,7 @@ setInterval(() => { // posições, 10 vezes por segundo
   for (const w of mundos.values()) {
     const l = []; for (const j of w.on.values()) if (j.novo && j.p) { l.push([j.id, ...j.p]); j.novo = false; }
     if (l.length) todos(w, { t: 'p', l });
+    if (w.on.size) try { av.passo(w, .1); } catch (e) { console.error('Erro na aventura:', e); }
   }
 }, 100);
 
